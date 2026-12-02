@@ -51,9 +51,11 @@ ENV PATH=/opt/venv/bin:$PATH \
 # viva-amici: AMICI compiles models under $AMICI_MODELS_ROOT, by default amici_models in the working directory, which is
 # / here and not writable by compose-api's job user. /tmp is writable (under apptainer, the job's --workdir backs it).
 ENV AMICI_MODELS_ROOT=/tmp/amici_models
-# viva-amici: compile and run a one-species model the way AmiciProcess does on compose-api, so an image that cannot
-# compile or load AMICI models fails its build here (docker/check_core.py imports viva_amici, which loads amici lazily).
-RUN python -c "from process_bigraph import allocate_core; from viva_amici import AmiciProcess; \
+# viva-amici: compile and run a one-species model through AmiciProcess as a user that is not root, like compose-api's
+# job user: the venv and $HOME (/root) are not writable to it, only /tmp is. An image that cannot compile or load AMICI
+# models that way fails its build here (docker/check_core.py imports viva_amici, which loads amici lazily).
+RUN setpriv --reuid=1000 --regid=1000 --clear-groups python -c "from process_bigraph import allocate_core; \
+from viva_amici import AmiciProcess; \
 p = AmiciProcess({'antimony': 'model image_check\n A = 10\n A\' = -k * A\n k = 0.2\nend', 'model_id': 'image_check'}, \
 core=allocate_core()); \
 out = p.update({'states': {'A': 10.0}, 'parameters': {'k': 0.2}, 'fixed_parameters': {}}, interval=1.0); \
