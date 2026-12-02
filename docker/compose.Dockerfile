@@ -31,8 +31,9 @@ RUN if [ -f uv.lock ]; then locked=--locked; else locked=; fi \
 FROM ${PYTHON_IMAGE}
 # viva-amici: AMICI compiles each model's C++ extension the first time a process loads the model (cmake, ninja and swig
 # come with amici in the venv), so this stage keeps the build stage's C/C++ toolchain. It also brings libgomp, which
-# the amici extension links when its build finds OpenMP.
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+# the amici extension links when its build finds OpenMP. libexpat1: python-libsbml's extension (amici imports libsbml)
+# links libexpat.so.1, which its wheel does not bundle and the slim image lacks (the build stage has it through git).
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential libexpat1 \
     && rm -rf /var/lib/apt/lists/*
 ARG REVISION=unknown
 ARG SOURCE=
