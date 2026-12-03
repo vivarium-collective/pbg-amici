@@ -31,9 +31,8 @@ RUN if [ -f uv.lock ]; then locked=--locked; else locked=; fi \
 FROM ${PYTHON_IMAGE}
 # viva-amici: AMICI compiles each model's C++ extension the first time a process loads the model (cmake, ninja and swig
 # come with amici in the venv), so this stage keeps the build stage's C/C++ toolchain. It also brings libgomp, which
-# the amici extension links when its build finds OpenMP. libexpat1: python-libsbml's extension (amici imports libsbml)
-# links libexpat.so.1, which its wheel does not bundle and the slim image lacks (the build stage has it through git).
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential libexpat1 \
+# the amici extension links when its build finds OpenMP. libexpat1 (amici imports libsbml) is the template's line below.
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 ARG REVISION=unknown
 ARG SOURCE=
@@ -41,6 +40,9 @@ ARG SOURCE=
 # image's digest, is that commit.
 LABEL org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.source="${SOURCE}"
+# libexpat1: the SBML family of wheels (python-libsbml, -libsedml, -libnuml, -libcombine; cobra, amici and tellurium
+# import them) links libexpat.so.1 without bundling it, and the slim image has none.
+RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /opt/venv /opt/venv
 COPY docker/runner.py /opt/runner.py
 ENV PATH=/opt/venv/bin:$PATH \
