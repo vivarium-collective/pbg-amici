@@ -15,6 +15,8 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
+# Runtime dependencies are only what the simulation path imports, so the compose-api image (docker/compose.Dockerfile)
+# holds the package without the dashboard stack. The dashboard is the `dashboard` extra.
 dependencies = [
     "bigraph-schema>=0.0.60",
     "process-bigraph>=0.0.66",
@@ -23,14 +25,6 @@ dependencies = [
     "amici>=1.0",
     "antimony>=2.13",
     "numpy",
-    "bigraph-viz>=2.0.3",
-    "pyyaml>=6.0",
-    "jsonschema[format-nongpl]>=4.21",
-    "jinja2>=3.1",
-    "pypdf>=4.0",
-    "matplotlib",
-    "plotly",
-    "vivarium-workbench",
     # ninja is the build backend AMICI invokes to compile each model's C++
     # extension at runtime. Without it AMICI cannot compile ANY model, so it is
     # a hard runtime requirement, not a dev convenience (amici pulls
@@ -41,7 +35,20 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "matplotlib", "plotly", "bigraph-viz"]
+# The workspace dashboard (`vivarium-workbench serve`, scripts/serve.sh), reports and visualizations. A local
+# `uv sync` installs it through the default `workbench` group below.
+dashboard = [
+    "bigraph-viz>=2.0.3",
+    "pyyaml>=6.0",
+    "jsonschema[format-nongpl]>=4.21",
+    "jinja2>=3.1",
+    "pypdf>=4.0",
+    "matplotlib",
+    "plotly",
+    "vivarium-workbench",
+]
+# CI installs `.[dev]` (workspace-ci.yml), which needs the workspace lint and the dashboard tooling too.
+dev = ["viva-amici[dashboard]", "pytest"]
 
 [project.urls]
 Homepage = "https://github.com/vivarium-collective/viva-amici"
@@ -54,6 +61,12 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["viva_amici"]
+
+# `uv sync` installs default groups, not extras, so this group carries the dashboard extra into a local environment;
+# the compose image's `uv sync --no-default-groups` leaves it out. Groups are not package metadata, so
+# `pip install viva-amici` stays lean.
+[dependency-groups]
+workbench = ["viva-amici[dashboard]"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -76,6 +89,7 @@ required-environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
     "sys_platform == 'linux' and platform_machine == 'aarch64'",
 ]
+default-groups = ["workbench"]
 
 # vivarium-workbench isn't on PyPI; pin it to its public git repo so this
 # source is portable across CI, Docker, and collaborators' machines. For local
